@@ -1,6 +1,0 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
-pnpm exec run lint-staged
-pnpm exec run eslint . --fix
-pnpm exec run prettier --write .

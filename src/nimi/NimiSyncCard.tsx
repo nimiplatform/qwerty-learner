@@ -1,18 +1,10 @@
-import { describeBlockedResult } from './runtime'
 import {
   applyErrorBookSnapshotToLocalDb,
   collectLocalErrorBookSnapshot,
   loadSnapshotFromNimiPc,
   saveSnapshotToNimiPc,
 } from './storage-sync'
-import {
-  accountCustomWordbooksAtom,
-  activeCustomWordbooksAtom,
-  mergeWordbookLists,
-  nimiLastSyncMetaAtom,
-  nimiSessionAtom,
-  syncCustomWordbooksRegistry,
-} from './wordbooks'
+import { accountCustomWordbooksAtom, activeCustomWordbooksAtom, mergeWordbookLists, nimiLastSyncMetaAtom } from './wordbooks'
 import { useAtom, useAtomValue } from 'jotai'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -21,7 +13,6 @@ export interface NimiSyncCardProps {
 }
 
 export function NimiSyncCard({ compact = false }: NimiSyncCardProps) {
-  const session = useAtomValue(nimiSessionAtom)
   const activeWordbooks = useAtomValue(activeCustomWordbooksAtom)
   const [accountWordbooks, setAccountWordbooks] = useAtom(accountCustomWordbooksAtom)
   const [lastSyncMeta, setLastSyncMeta] = useAtom(nimiLastSyncMetaAtom)
@@ -47,13 +38,8 @@ export function NimiSyncCard({ compact = false }: NimiSyncCardProps) {
     setBusyAction('save')
     setStatusMessage(null)
     try {
-      const wordbooksToSave = session.connected ? accountWordbooks : activeWordbooks
-      const result = await saveSnapshotToNimiPc({ customWordbooks: wordbooksToSave })
+      const result = await saveSnapshotToNimiPc({ customWordbooks: activeWordbooks })
       if (result.status === 'connection-required') {
-        setStatusMessage({
-          kind: 'info',
-          text: describeBlockedResult(result.blocked, 'Nimi PC 同步保存'),
-        })
         return
       }
       if (result.status === 'failed') {
@@ -75,7 +61,7 @@ export function NimiSyncCard({ compact = false }: NimiSyncCardProps) {
     } finally {
       setBusyAction(null)
     }
-  }, [accountWordbooks, activeWordbooks, session.connected, setLastSyncMeta])
+  }, [activeWordbooks, setLastSyncMeta])
 
   const handleRestoreFromPc = useCallback(async () => {
     setBusyAction('load')
@@ -83,10 +69,6 @@ export function NimiSyncCard({ compact = false }: NimiSyncCardProps) {
     try {
       const result = await loadSnapshotFromNimiPc()
       if (result.status === 'connection-required') {
-        setStatusMessage({
-          kind: 'info',
-          text: describeBlockedResult(result.blocked, 'Nimi PC 同步恢复'),
-        })
         return
       }
       if (result.status === 'empty') {
@@ -100,7 +82,6 @@ export function NimiSyncCard({ compact = false }: NimiSyncCardProps) {
 
       const mergedWordbooks = mergeWordbookLists(accountWordbooks, result.snapshot.customWordbooks)
       setAccountWordbooks(mergedWordbooks)
-      syncCustomWordbooksRegistry(mergedWordbooks)
 
       const insertedErrors = await applyErrorBookSnapshotToLocalDb(result.snapshot.errorRecords)
       await refreshLocalErrorCount()
@@ -132,24 +113,16 @@ export function NimiSyncCard({ compact = false }: NimiSyncCardProps) {
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h4 className="text-base font-semibold text-gray-800 dark:text-gray-100">Nimi PC 托管存储同步</h4>
+          <h4 className="text-base font-semibold text-gray-800 dark:text-gray-100">Nimi PC 快照同步</h4>
           <p className="mt-1 text-xs leading-relaxed text-gray-600 dark:text-gray-300">
-            {session.connected
-              ? `当前已连接 Nimi PC${session.displayName ? `（${session.displayName}）` : ''}。自定义词库与错题本快照仅在点击下方按钮时显式写入或恢复。`
-              : '当前处于访客预览模式，自定义词库与错题本仅保留在本地浏览器，未同步至 Nimi PC。'}
+            将自定义词库与错题本快照显式保存至你的 Nimi PC，或从 Nimi PC 恢复到当前设备。
           </p>
         </div>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
-            !session.connected
-              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200'
-              : lastSyncMeta?.status === 'synced'
-              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200'
-              : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200'
-          }`}
-        >
-          {!session.connected ? '未同步（访客）' : lastSyncMeta?.status === 'synced' ? '已确认同步' : '待手动同步'}
-        </span>
+        {lastSyncMeta?.status === 'synced' && (
+          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
+            已同步
+          </span>
+        )}
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">

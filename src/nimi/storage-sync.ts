@@ -4,6 +4,7 @@ import { sanitizeCustomWordbook } from './wordbooks'
 import { db } from '@/utils/db'
 import { WordRecord } from '@/utils/db/record'
 import type { NimiAppScope, NimiRequireRuntimeBlockedResult } from '@nimiplatform/app-shell'
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app'
 import type { NimiJsonValue } from '@nimiplatform/sdk/contracts'
 
 export const NIMI_SYNC_META_PATH = 'qwerty-learner/v1/meta.json'
@@ -25,13 +26,6 @@ export type NimiSyncLoadResult =
   | { readonly status: 'empty' }
   | { readonly status: 'connection-required'; readonly blocked: NimiRequireRuntimeBlockedResult }
   | { readonly status: 'failed'; readonly message: string }
-
-function isNotFoundError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-  const rec = error as { status?: unknown; code?: unknown; reasonCode?: unknown; message?: unknown }
-  const text = `${String(rec.code ?? '')} ${String(rec.reasonCode ?? '')} ${String(rec.message ?? '')}`.toLowerCase()
-  return rec.status === 404 || text.includes('not-found') || text.includes('not_found') || text.includes('not found') || text.includes('enoent') || text.includes('missing')
-}
 
 async function readAssetText(storage: RuntimeStorageClient, relativePath: string): Promise<{ text: string; sizeBytes: number }> {
   const result = await storage.assets.read({ relativePath })
@@ -132,7 +126,7 @@ export async function saveSnapshotToNimiPc(input: {
     feature: 'Nimi PC 同步保存',
     action: 'storage',
   })
-  if (!guard.ok) {
+  if (isNimiConnectionRequiredResult(guard) || !guard.ok) {
     return { status: 'connection-required', blocked: guard }
   }
 
@@ -198,7 +192,7 @@ export async function loadSnapshotFromNimiPc(options: { readonly silent?: boolea
     action: 'storage',
     ...(options.silent ? { silent: true } : {}),
   })
-  if (!guard.ok) {
+  if (isNimiConnectionRequiredResult(guard) || !guard.ok) {
     return { status: 'connection-required', blocked: guard }
   }
 
@@ -214,7 +208,7 @@ export async function loadSnapshotFromNimiPc(options: { readonly silent?: boolea
         }
       }
     } catch (error) {
-      if (!isNotFoundError(error)) {
+      if (!isNimiStorageNotFoundError(error)) {
         throw error
       }
       return { status: 'empty' }
@@ -236,7 +230,7 @@ export async function loadSnapshotFromNimiPc(options: { readonly silent?: boolea
     const snapshot = parseNimiSyncSnapshot(rawSnapshot)
     return { status: 'loaded', snapshot, meta }
   } catch (error) {
-    if (isNotFoundError(error)) {
+    if (isNimiStorageNotFoundError(error)) {
       return { status: 'empty' }
     }
     if (isNimiConnectionRequiredResult(error)) {

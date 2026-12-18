@@ -1,7 +1,6 @@
 import { extractExampleSentences, generateCustomWordbook, streamWordExplanation } from './ai-tutor'
 import { setNimiDrawerOpenFlag } from './keyboard-guard'
 import { NimiSyncCard } from './NimiSyncCard'
-import { describeBlockedResult } from './runtime'
 import { stopActiveNimiSpeechPlayback, synthesizeAndPlayNimiSpeech } from './tts'
 import type { CustomWordbook, NimiDrawerTab, NimiTutorMode, NimiTutorWordTarget } from './types'
 import {
@@ -13,7 +12,6 @@ import {
   nimiSessionAtom,
   nimiTutorCacheAtom,
   nimiTutorDrawerAtom,
-  recordGuestImportDecision,
   syncCustomWordbooksRegistry,
 } from './wordbooks'
 import { currentChapterAtom, currentDictIdAtom, reviewModeInfoAtom } from '@/store'
@@ -72,7 +70,7 @@ function renderTutorMarkdown(text: string) {
 
 export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
   const [drawerState, setDrawerState] = useAtom(nimiTutorDrawerAtom)
-  const [session, setSession] = useAtom(nimiSessionAtom)
+  const session = useAtomValue(nimiSessionAtom)
   const [guestWordbooks, setGuestWordbooks] = useAtom(guestCustomWordbooksAtom)
   const [accountWordbooks, setAccountWordbooks] = useAtom(accountCustomWordbooksAtom)
   const activeWordbooks = useAtomValue(activeCustomWordbooksAtom)
@@ -180,10 +178,7 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
         const key = `${activeWord.name.toLowerCase()}::${mode}`
         setTutorCache((prev) => ({ ...prev, [key]: result.text }))
       } else if (result.status === 'connection-required') {
-        setTutorNotice({
-          kind: 'info',
-          text: describeBlockedResult(result.blocked, 'AI 词汇私教'),
-        })
+        return
       } else if (result.status === 'cancelled') {
         if (result.partialText) {
           setTutorText(result.partialText)
@@ -223,10 +218,7 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
       setSpeakingText(null)
 
       if (result.status === 'connection-required') {
-        setTutorNotice({
-          kind: 'info',
-          text: describeBlockedResult(result.blocked, 'Nimi AI 语音朗读'),
-        })
+        return
       } else if (result.status === 'failed') {
         setTutorNotice({ kind: 'error', text: `语音合成失败：${result.message}` })
       }
@@ -261,10 +253,6 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
     setGenBusy(false)
 
     if (result.status === 'connection-required') {
-      setGenNotice({
-        kind: 'info',
-        text: describeBlockedResult(result.blocked, 'AI 自定义词库生成'),
-      })
       return
     }
     if (result.status === 'cancelled') {
@@ -280,12 +268,10 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
     if (session.connected) {
       const next = mergeWordbookLists(accountWordbooks, [wb])
       setAccountWordbooks(next)
-      syncCustomWordbooksRegistry(next)
       setLastSyncMeta((prev) => (prev ? { ...prev, status: 'unsaved' } : null))
     } else {
       const next = mergeWordbookLists(guestWordbooks, [wb])
       setGuestWordbooks(next)
-      syncCustomWordbooksRegistry(next)
     }
 
     setExpandedWordbookId(wb.id)
@@ -326,15 +312,12 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
 
   const handleDeleteWordbook = useCallback(
     (id: string) => {
-      if (session.connected) {
-        const next = accountWordbooks.filter((wb) => wb.id !== id)
-        setAccountWordbooks(next)
-        syncCustomWordbooksRegistry(next)
+      if (accountWordbooks.some((wb) => wb.id === id)) {
+        setAccountWordbooks(accountWordbooks.filter((wb) => wb.id !== id))
         setLastSyncMeta((prev) => (prev ? { ...prev, status: 'unsaved' } : null))
-      } else {
-        const next = guestWordbooks.filter((wb) => wb.id !== id)
-        setGuestWordbooks(next)
-        syncCustomWordbooksRegistry(next)
+      }
+      if (guestWordbooks.some((wb) => wb.id === id)) {
+        setGuestWordbooks(guestWordbooks.filter((wb) => wb.id !== id))
       }
       if (currentDictId === id) {
         setCurrentDictId('cet4')
@@ -345,7 +328,6 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
       accountWordbooks,
       currentDictId,
       guestWordbooks,
-      session.connected,
       setAccountWordbooks,
       setCurrentChapter,
       setCurrentDictId,
@@ -353,26 +335,6 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
       setLastSyncMeta,
     ],
   )
-
-  const handleImportGuestWordbooks = useCallback(() => {
-    if (!session.viewKey) return
-    const merged = mergeWordbookLists(accountWordbooks, guestWordbooks)
-    setAccountWordbooks(merged)
-    syncCustomWordbooksRegistry(merged)
-    recordGuestImportDecision(session.viewKey, 'imported')
-    setSession((prev) => ({ ...prev, pendingGuestImport: false }))
-    setLastSyncMeta((prev) => (prev ? { ...prev, status: 'unsaved' } : null))
-    setGenNotice({
-      kind: 'success',
-      text: `已将 ${guestWordbooks.length} 个访客自定义词库导入当前账号，可前往「PC 同步」保存至 Nimi PC。`,
-    })
-  }, [accountWordbooks, guestWordbooks, session.viewKey, setAccountWordbooks, setLastSyncMeta, setSession])
-
-  const handleDismissGuestImport = useCallback(() => {
-    if (!session.viewKey) return
-    recordGuestImportDecision(session.viewKey, 'dismissed')
-    setSession((prev) => ({ ...prev, pendingGuestImport: false }))
-  }, [session.viewKey, setSession])
 
   const exampleSentences = useMemo(() => extractExampleSentences(tutorText), [tutorText])
 
@@ -582,31 +544,6 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
 
           {drawerState.tab === 'wordbook' && (
             <div className="space-y-4">
-              {session.pendingGuestImport && guestWordbooks.length > 0 && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-100">
-                  <p className="font-medium">检测到 {guestWordbooks.length} 个本地访客自定义词库</p>
-                  <p className="mt-1 opacity-90">
-                    访客词库与已登录账号严格隔离，不会自动合并。是否将它们导入当前 Nimi 账号？
-                  </p>
-                  <div className="mt-2.5 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={handleImportGuestWordbooks}
-                      className="rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700"
-                    >
-                      导入到当前账号
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDismissGuestImport}
-                      className="rounded-md border border-amber-300 bg-white px-3 py-1.5 font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-gray-900 dark:text-amber-200"
-                    >
-                      保持独立
-                    </button>
-                  </div>
-                </div>
-              )}
-
               <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
                 <h4 className="text-sm font-semibold text-gray-800 dark:text-gray-100">从主题或文章生成自定义词库</h4>
                 <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -698,11 +635,8 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                    {session.connected ? '当前 Nimi 账号自定义词库' : '本地访客自定义词库'} ({activeWordbooks.length})
+                    自定义词库 ({activeWordbooks.length})
                   </h4>
-                  <span className="text-[11px] text-gray-400">
-                    {session.connected ? '可在「PC 同步」保存' : '仅保存于本机浏览器'}
-                  </span>
                 </div>
 
                 {activeWordbooks.length === 0 ? (

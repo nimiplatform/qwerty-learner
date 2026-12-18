@@ -52,7 +52,8 @@ export interface NimiSessionViewState {
   readonly displayName: string | null
   readonly tutorSlot: NimiShellSlotState | null
   readonly speechSlot: NimiShellSlotState | null
-  readonly pendingGuestImport: boolean
+  readonly tutorSlotReady: boolean
+  readonly speechSlotReady: boolean
 }
 
 export interface NimiTutorWordTarget {

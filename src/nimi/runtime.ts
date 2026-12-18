@@ -2,19 +2,28 @@ import type { NimiSessionViewState } from './types'
 import {
   getNimiShell,
   isNimiConnectionRequiredResult,
+  isNimiSlotReady,
   NIMI_CONNECTION_REQUIRED_REASON_CODE,
   requireNimiRuntime,
   waitForNimiShell,
-  type NimiRequireRuntimeBlockedResult,
   type NimiRequireRuntimeOptions,
-  type NimiRequireRuntimeReason,
   type NimiRequireRuntimeResult,
+  type NimiScopeChangeReason,
   type NimiShellElement,
 } from '@nimiplatform/app-shell'
 
-export { isNimiConnectionRequiredResult, NIMI_CONNECTION_REQUIRED_REASON_CODE }
+export { isNimiConnectionRequiredResult, isNimiSlotReady, NIMI_CONNECTION_REQUIRED_REASON_CODE }
 
 export type RequireRuntimeFn = (options?: NimiRequireRuntimeOptions) => Promise<NimiRequireRuntimeResult>
+
+export type NimiScopeClearReason = 'signed-out' | 'revoked' | 'session-changed' | 'account-switched'
+
+export interface NimiScopeChangeDetailLike {
+  readonly scope?: unknown
+  readonly viewKey?: string | null
+  readonly retained?: boolean
+  readonly reason?: NimiScopeChangeReason
+}
 
 let customRequireRuntime: RequireRuntimeFn | null = null
 const activeCancelHandlers = new Set<() => void>()
@@ -55,7 +64,7 @@ export function abortAllActiveNimiOperations(): number {
     try {
       cancel()
     } catch {
-      // Best-effort cancellation during sign-out or revocation teardown.
+      // Best-effort cancellation during disconnect, sign-out, or revocation teardown.
     }
   }
   return handlers.length
@@ -65,25 +74,28 @@ export function getActiveNimiOperationCount(): number {
   return activeCancelHandlers.size
 }
 
-export function formatConnectionRequiredMessage(reason: NimiRequireRuntimeReason, feature?: string, slotId?: string): string {
-  if (reason === 'slot-unconfigured' || reason === 'slot-blocked') {
-    const slotLabel = slotId === 'speech' ? 'AI 语音朗读 (speech)' : slotId === 'tutor' ? 'AI 词汇私教 (tutor)' : slotId ?? 'tutor'
-    return `请先在 Nimi Center 中为「${slotLabel}」配置可用模型后再使用${feature ? `「${feature}」` : '该功能'}。`
+/**
+ * Decides whether a `nimi:scope-change` event with `scope === null` represents
+ * an explicit sign-out, revocation, or non-retained session loss that must clear
+ * private in-memory Nimi PC account caches.
+ *
+ * Transient disconnects (`retained === true` or `reason === 'transient-disconnect'`)
+ * and manual disconnects never clear user workspace state or retained caches.
+ */
+export function shouldClearPrivateNimiAccountCaches(detail?: NimiScopeChangeDetailLike | null): NimiScopeClearReason | null {
+  if (!detail) return null
+  if (detail.reason === 'signed-out') return 'signed-out'
+  if (detail.reason === 'revoked') return 'revoked'
+  if (detail.retained === true || detail.reason === 'transient-disconnect' || detail.reason === 'manual-disconnect') {
+    return null
   }
-  if (reason === 'revoked') {
-    return 'Nimi PC 授权已撤销或暂停，请重新连接 Nimi PC 后再继续。'
+  if (detail.retained === false) {
+    return 'session-changed'
   }
-  if (reason === 'connecting') {
-    return '正在连接你的 Nimi PC，请稍候片刻再试。'
-  }
-  return `使用${feature ? `「${feature}」` : '该功能'}需要先在 Nimi Center 中登录并连接你的 Nimi PC。`
+  return null
 }
 
-export function describeBlockedResult(result: NimiRequireRuntimeBlockedResult, feature?: string): string {
-  return formatConnectionRequiredMessage(result.reason, feature, result.slotId)
-}
-
-export function readPassiveShellState(shell: NimiShellElement | null, pendingGuestImport = false): NimiSessionViewState {
+export function readPassiveShellState(shell: NimiShellElement | null): NimiSessionViewState {
   if (!shell) {
     return {
       shellReady: false,
@@ -92,7 +104,8 @@ export function readPassiveShellState(shell: NimiShellElement | null, pendingGue
       displayName: null,
       tutorSlot: null,
       speechSlot: null,
-      pendingGuestImport: false,
+      tutorSlotReady: false,
+      speechSlotReady: false,
     }
   }
   const scope = shell.scope
@@ -103,21 +116,25 @@ export function readPassiveShellState(shell: NimiShellElement | null, pendingGue
     snapshot?.identity?.status === 'signed-in'
       ? snapshot.identity.user?.displayName ?? snapshot.runtime?.displayName ?? null
       : null
+  const tutorSlot = shell.getSlotState('tutor')
+  const speechSlot = shell.getSlotState('speech')
 
   return {
     shellReady: Boolean(shell.ready),
     connected,
     viewKey,
     displayName,
-    tutorSlot: shell.getSlotState('tutor'),
-    speechSlot: shell.getSlotState('speech'),
-    pendingGuestImport: connected && pendingGuestImport,
+    tutorSlot,
+    speechSlot,
+    tutorSlotReady: isNimiSlotReady(tutorSlot),
+    speechSlotReady: isNimiSlotReady(speechSlot),
   }
 }
 
 export interface PassiveShellObserverOptions {
   readonly onStateChange: (state: NimiSessionViewState, shell: NimiShellElement | null) => void
-  readonly onScopeCleared: (reason: 'scope-null' | 'revoked' | 'account-switched') => void
+  readonly onScopeCleared: (reason: NimiScopeClearReason) => void
+  readonly onTransientDisconnect?: () => void
   readonly onAccountConnected?: (viewKey: string) => void
   readonly resolveShell?: () => Promise<NimiShellElement | null>
 }
@@ -137,14 +154,19 @@ export function startPassiveNimiShellObserver(options: PassiveShellObserverOptio
   }
 
   const handleScopeChange = (event: Event) => {
-    const detail = (event as CustomEvent<{ scope: unknown; viewKey: string | null }>).detail
-    const nextScope = detail?.scope ?? attachedShell?.scope ?? null
+    const detail = (event as CustomEvent<NimiScopeChangeDetailLike | undefined>).detail
+    const nextScope = detail && 'scope' in detail ? detail.scope ?? null : attachedShell?.scope ?? null
     const nextViewKey = detail?.viewKey ?? (nextScope ? attachedShell?.scope?.viewKey ?? null : null)
 
     if (!nextScope) {
       abortAllActiveNimiOperations()
-      previousViewKey = null
-      options.onScopeCleared('scope-null')
+      const clearReason = shouldClearPrivateNimiAccountCaches(detail)
+      if (clearReason) {
+        previousViewKey = null
+        options.onScopeCleared(clearReason)
+      } else {
+        options.onTransientDisconnect?.()
+      }
       emitState()
       return
     }
@@ -169,6 +191,7 @@ export function startPassiveNimiShellObserver(options: PassiveShellObserverOptio
 
   const handleDisconnected = () => {
     abortAllActiveNimiOperations()
+    options.onTransientDisconnect?.()
     emitState()
   }
 

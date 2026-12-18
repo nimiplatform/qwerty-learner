@@ -19,7 +19,7 @@ All AI model routing and credentials are managed by Nimi Center on your Nimi PC.
 
 - **Guest Preview mode (before connecting Nimi):** Typing records, Error Book entries, practice settings, and guest custom wordbooks remain locally in your browser (IndexedDB and `localStorage`) and are **not** synced to your Nimi PC.
 - **Connected Nimi PC mode:** Use explicit **Save Snapshot to Nimi PC** and **Restore from Nimi PC** actions inside the Nimi AI & Sync drawer or Data Settings to persist your custom wordbooks and Error Book snapshots in Nimi Runtime managed storage (`storage.json` / `storage.assets`).
-- **Account isolation:** Guest local wordbooks and authenticated Nimi PC synced caches are strictly isolated. If non-empty guest custom wordbooks exist when you connect a Nimi account, Qwerty Learner prompts you once to explicitly import or keep them separate—never merging silently. Signing out or revoking authorization immediately aborts in-flight AI streams and clears authenticated in-memory/synced caches.
+- **Account isolation & disconnect safety:** Local browser wordbooks, Error Book records, and active practice progress remain intact across transient disconnects. You explicitly decide when to save snapshots to or restore snapshots from Nimi PC—without automatic upload or import prompts. Explicitly signing out or revoking authorization immediately aborts in-flight AI streams and clears private in-memory Nimi PC snapshot caches.
 
 ## Known limitations
 

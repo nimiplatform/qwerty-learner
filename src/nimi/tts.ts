@@ -1,4 +1,4 @@
-import { guardNimiRuntime, isNimiConnectionRequiredResult, registerActiveNimiOperation } from './runtime'
+import { guardNimiRuntime, isNimiConnectionRequiredResult, isNimiSlotReady, registerActiveNimiOperation } from './runtime'
 import { getNimiShell, type NimiRequireRuntimeBlockedResult } from '@nimiplatform/app-shell'
 import type { NimiLocalAppScenarioJob, NimiLocalAppScenarioJobEvent } from '@nimiplatform/sdk/app'
 
@@ -100,7 +100,7 @@ export async function synthesizeAndPlayNimiSpeech(input: SynthesizeSpeechInput):
     slotId: 'speech',
     ...(input.silent ? { silent: true } : {}),
   })
-  if (!guard.ok) {
+  if (isNimiConnectionRequiredResult(guard) || !guard.ok) {
     return { status: 'connection-required', blocked: guard }
   }
 
@@ -134,7 +134,8 @@ export async function synthesizeAndPlayNimiSpeech(input: SynthesizeSpeechInput):
 
   try {
     const shell = getNimiShell()
-    const voiceId = shell?.getSlotState('speech')?.voiceId
+    const speechSlot = shell?.getSlotState('speech')
+    const voiceId = isNimiSlotReady(speechSlot) ? speechSlot?.voiceId : undefined
     const submitted = await scope.client.ai.scenarioJobs.submit(
       {
         type: 'speech-synthesize',

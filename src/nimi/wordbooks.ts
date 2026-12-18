@@ -11,7 +11,6 @@ import { calcChapterCount } from '@/utils'
 import { atom } from 'jotai'
 
 export const GUEST_CUSTOM_WORDBOOKS_STORAGE_KEY = 'qwerty-learner:guest:custom-wordbooks:v1'
-const GUEST_IMPORT_DECISIONS_KEY = 'qwerty-learner:guest-import-decisions:v1'
 
 function isValidWord(entry: unknown): entry is Word {
   if (!entry || typeof entry !== 'object') return false
@@ -97,33 +96,6 @@ export function saveGuestCustomWordbooks(wordbooks: CustomWordbook[]): void {
   }
 }
 
-function readGuestImportDecisions(): Record<string, 'imported' | 'dismissed'> {
-  if (typeof window === 'undefined' || !window.sessionStorage) return {}
-  try {
-    const raw = window.sessionStorage.getItem(GUEST_IMPORT_DECISIONS_KEY)
-    if (!raw) return {}
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? (parsed as Record<string, 'imported' | 'dismissed'>) : {}
-  } catch {
-    return {}
-  }
-}
-
-export function hasGuestImportDecision(viewKey: string): boolean {
-  return viewKey in readGuestImportDecisions()
-}
-
-export function recordGuestImportDecision(viewKey: string, decision: 'imported' | 'dismissed'): void {
-  if (typeof window === 'undefined' || !window.sessionStorage) return
-  try {
-    const current = readGuestImportDecisions()
-    current[viewKey] = decision
-    window.sessionStorage.setItem(GUEST_IMPORT_DECISIONS_KEY, JSON.stringify(current))
-  } catch {
-    // Best-effort session storage only.
-  }
-}
-
 export function customWordbookToDictionary(wordbook: CustomWordbook): Dictionary {
   return {
     id: wordbook.id,
@@ -196,10 +168,11 @@ export const nimiSessionAtom = atom<NimiSessionViewState>({
   displayName: null,
   tutorSlot: null,
   speechSlot: null,
-  pendingGuestImport: false,
+  tutorSlotReady: false,
+  speechSlotReady: false,
 })
 
-/** Guest-only custom wordbooks (persisted locally in browser localStorage). */
+/** Local custom wordbooks (persisted locally in browser localStorage). */
 const guestWordbooksBaseAtom = atom<CustomWordbook[]>(loadGuestCustomWordbooks())
 
 export const guestCustomWordbooksAtom = atom(
@@ -208,16 +181,14 @@ export const guestCustomWordbooksAtom = atom(
     const resolved = typeof next === 'function' ? next(get(guestWordbooksBaseAtom)) : next
     set(guestWordbooksBaseAtom, resolved)
     saveGuestCustomWordbooks(resolved)
-    if (!get(nimiSessionAtom).connected) {
-      syncCustomWordbooksRegistry(resolved)
-    }
+    syncCustomWordbooksRegistry(mergeWordbookLists(resolved, get(accountWordbooksBaseAtom)))
   },
 )
 
 /**
- * Authenticated Nimi account custom wordbooks.
- * Kept strictly in memory (never written into guest localStorage) and purged
- * immediately on sign-out, account switch, or `nimi:revoked`.
+ * Authenticated Nimi PC custom wordbooks cache.
+ * Kept strictly in memory (never written into localStorage) and purged
+ * immediately on explicit sign-out, account switch, or `nimi:revoked`.
  */
 const accountWordbooksBaseAtom = atom<CustomWordbook[]>([])
 
@@ -226,16 +197,17 @@ export const accountCustomWordbooksAtom = atom(
   (get, set, next: CustomWordbook[] | ((prev: CustomWordbook[]) => CustomWordbook[])) => {
     const resolved = typeof next === 'function' ? next(get(accountWordbooksBaseAtom)) : next
     set(accountWordbooksBaseAtom, resolved)
-    if (get(nimiSessionAtom).connected) {
-      syncCustomWordbooksRegistry(resolved)
-    }
+    syncCustomWordbooksRegistry(mergeWordbookLists(get(guestWordbooksBaseAtom), resolved))
   },
 )
 
-/** Active visible custom wordbooks strictly scoped to the current session posture. */
+/**
+ * Active visible custom wordbooks: combines locally persisted custom wordbooks
+ * with any in-memory Nimi PC snapshot wordbooks without hiding local wordbooks
+ * on sign-in or dropping retained wordbooks on transient disconnect.
+ */
 export const activeCustomWordbooksAtom = atom<CustomWordbook[]>((get) => {
-  const session = get(nimiSessionAtom)
-  return session.connected ? get(accountCustomWordbooksAtom) : get(guestCustomWordbooksAtom)
+  return mergeWordbookLists(get(guestCustomWordbooksAtom), get(accountCustomWordbooksAtom))
 })
 
 export const activeCustomDictionariesAtom = atom<Dictionary[]>((get) => {

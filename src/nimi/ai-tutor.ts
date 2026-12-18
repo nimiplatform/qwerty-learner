@@ -107,7 +107,7 @@ async function runTutorTextStream(
     action: 'ai',
     slotId: 'tutor',
   })
-  if (!guard.ok) {
+  if (isNimiConnectionRequiredResult(guard) || !guard.ok) {
     return { status: 'connection-required', blocked: guard }
   }
 
