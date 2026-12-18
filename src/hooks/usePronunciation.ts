@@ -7,7 +7,8 @@ import type { Howl } from 'howler'
 import { useAtomValue } from 'jotai'
 import { useEffect, useMemo, useState } from 'react'
 import useSound from 'use-sound'
-import type { HookOptions } from 'use-sound/dist/types'
+
+type HookOptions = NonNullable<Parameters<typeof useSound>[1]>
 
 const pronunciationApi = 'https://dict.youdao.com/dictvoice?audio='
 

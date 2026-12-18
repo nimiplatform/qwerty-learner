@@ -13,6 +13,8 @@ import { TypingContext, TypingStateActionType, initialState, typingReducer } fro
 import { DonateCard } from '@/components/DonateCard'
 import Header from '@/components/Header'
 import Tooltip from '@/components/Tooltip'
+import { shouldIgnoreGlobalTypingKey } from '@/nimi/keyboard-guard'
+import { activeCustomWordbooksAtom } from '@/nimi/wordbooks'
 import { idDictionaryMap } from '@/resources/dictionary'
 import { currentChapterAtom, currentDictIdAtom, isReviewModeAtom, randomConfigAtom, reviewModeInfoAtom } from '@/store'
 import { IsDesktop, isLegal } from '@/utils'
@@ -29,6 +31,7 @@ const App: React.FC = () => {
   const { words } = useWordList()
 
   const [currentDictId, setCurrentDictId] = useAtom(currentDictIdAtom)
+  const activeCustomWordbooks = useAtomValue(activeCustomWordbooksAtom)
   const setCurrentChapter = useSetAtom(currentChapterAtom)
   const randomConfig = useAtomValue(randomConfigAtom)
   const chapterLogUploader = useMixPanelChapterLogUploader(state)
@@ -51,12 +54,13 @@ const App: React.FC = () => {
   // 在组件挂载和currentDictId改变时，检查当前字典是否存在，如果不存在，则将其重置为默认值
   useEffect(() => {
     const id = currentDictId
-    if (!(id in idDictionaryMap)) {
+    const hasCustomDict = activeCustomWordbooks.some((wb) => wb.id === id)
+    if (!(id in idDictionaryMap) && !hasCustomDict) {
       setCurrentDictId('cet4')
       setCurrentChapter(0)
       return
     }
-  }, [currentDictId, setCurrentChapter, setCurrentDictId])
+  }, [activeCustomWordbooks, currentDictId, setCurrentChapter, setCurrentDictId])
 
   const skipWord = useCallback(() => {
     dispatch({ type: TypingStateActionType.SKIP_WORD })
@@ -82,6 +86,7 @@ const App: React.FC = () => {
     if (state.isTyping || state.isFinished) return
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (shouldIgnoreGlobalTypingKey(e)) return
       if (!isLoading && e.key !== 'Enter' && (isLegal(e.key) || e.key === ' ') && !e.altKey && !e.ctrlKey && !e.metaKey) {
         e.preventDefault()
         dispatch({ type: TypingStateActionType.SET_IS_TYPING, payload: true })

@@ -3,8 +3,8 @@ import { wordListFetcher } from '@/utils/wordListFetcher'
 import { useMemo } from 'react'
 import useSWR from 'swr'
 
-export default function useGetWord(name: string, dict: Dictionary) {
-  const { data: wordList, error, isLoading } = useSWR(dict?.url, wordListFetcher)
+export default function useGetWord(name: string, dict?: Dictionary) {
+  const { data: wordList, error, isLoading } = useSWR(dict?.url ?? null, wordListFetcher)
 
   const word: Word | undefined = useMemo(() => {
     if (!wordList) return undefined

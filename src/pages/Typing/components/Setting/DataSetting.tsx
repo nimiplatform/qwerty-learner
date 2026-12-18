@@ -1,5 +1,6 @@
 import SettingScroll from './SettingScroll'
 import styles from './index.module.css'
+import { NimiSyncCard } from '@/nimi/NimiSyncCard'
 import type { ExportProgress, ImportProgress } from '@/utils/db/data-export'
 import { exportDatabase, importDatabase } from '@/utils/db/data-export'
 import * as Progress from '@radix-ui/react-progress'
@@ -56,6 +57,12 @@ export default function DataSetting() {
   return (
     <SettingScroll>
       <div className={styles.tabContent}>
+        <div className={styles.section}>
+          <span className={styles.sectionLabel}>Nimi PC 同步</span>
+          <div className="w-full px-4">
+            <NimiSyncCard compact />
+          </div>
+        </div>
         <div className={styles.section}>
           <span className={styles.sectionLabel}>数据导出</span>
           <span className={styles.sectionDescription}>

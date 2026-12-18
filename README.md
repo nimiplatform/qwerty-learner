@@ -30,6 +30,13 @@
 <img  src="docs/Screenshot.png"/>
 </div>
 
+## Nimi Adaptation Note
+
+- **Upstream Repository:** https://github.com/RealKai42/qwerty-learner (License: GPL-3.0)
+- **Upstream Baseline Commit:** `06dcad0c3dfc25e709dfe0413483c03d4277f8da`
+- **Nimi Fork & Branch:** `nimiplatform/qwerty-learner` (`nimi`)
+- **Nimi Integration Summary:** Adapted as a `managed-web` + `web` Nimi App (`io.github.nimiplatform.qwerty-learner`, `access_mode: guest-preview`) preserving 100% of Qwerty Learner's typing practice, built-in dictionaries, Error Book, sound effects, and dark mode. Adds `<nimi-shell>` integration, streaming/cancellable **AI Vocabulary Tutor** & **AI Custom Wordbook Generator** (`tutor` slot, `text.generate`), optional **Nimi TTS pronunciation** (`speech` slot, `audio.synthesize`), explicit **Nimi PC Sync** (`scope.client.storage`) with strict guest/account isolation, and build-time dictionary JSON minification to stay within Desktop package limits.
+
 ## 📸 在线访问
 
 **首选部署**: <https://qwerty.kaiyi.cool/>

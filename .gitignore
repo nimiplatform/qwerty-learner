@@ -10,6 +10,10 @@
 
 # production
 /build
+/dist
+/dist-web
+/*.nimiapp
+/.nimi/local/
 
 # misc
 .DS_Store
@@ -25,7 +29,6 @@ yarn-error.log*
 .yarn
 .eslintcache
 package-lock.json
-pnpm-lock.yaml
 .env
 stats.html
 
@@ -34,3 +37,5 @@ stats.html
 /blob-report/
 /playwright/.cache/
 playwright-report
+**/.vite/
+

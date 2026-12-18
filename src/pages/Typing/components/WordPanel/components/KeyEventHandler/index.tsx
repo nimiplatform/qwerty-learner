@@ -1,4 +1,5 @@
 import type { WordUpdateAction } from '../InputHandler'
+import { shouldIgnoreGlobalTypingKey } from '@/nimi/keyboard-guard'
 import { TypingContext } from '@/pages/Typing/store'
 import { isImeText, isLegal } from '@/utils'
 import { useCallback, useContext, useEffect } from 'react'
@@ -15,6 +16,7 @@ export default function KeyEventHandler({
 
   const onKeydown = useCallback(
     (e: KeyboardEvent) => {
+      if (shouldIgnoreGlobalTypingKey(e)) return
       // Composition and auto-repeat are not committed letters.
       if (e.isComposing || e.keyCode === 229 || e.repeat) return
 

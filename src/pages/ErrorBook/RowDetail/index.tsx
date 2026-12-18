@@ -7,10 +7,12 @@ import DataTag from './DataTag'
 import RowPagination from './RowPagination'
 import type { WordPronunciationIconRef } from '@/components/WordPronunciationIcon'
 import { WordPronunciationIcon } from '@/components/WordPronunciationIcon'
+import { isNimiDrawerOpen } from '@/nimi/keyboard-guard'
+import { NimiTutorButton } from '@/nimi/NimiTutorButton'
+import { activeCustomWordbooksAtom, resolveDictionaryById } from '@/nimi/wordbooks'
 import Phonetic from '@/pages/Typing/components/WordPanel/components/Phonetic'
 import Letter from '@/pages/Typing/components/WordPanel/components/Word/Letter'
-import { idDictionaryMap } from '@/resources/dictionary'
-import { useSetAtom } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { useCallback, useMemo, useRef } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import HashtagIcon from '~icons/heroicons/chart-pie-20-solid'
@@ -26,8 +28,9 @@ type RowDetailProps = {
 
 const RowDetail: React.FC<RowDetailProps> = ({ currentRowDetail, allRecords }) => {
   const setCurrentRowDetail = useSetAtom(currentRowDetailAtom)
+  const activeCustomWordbooks = useAtomValue(activeCustomWordbooksAtom)
 
-  const dictInfo = idDictionaryMap[currentRowDetail.dict]
+  const dictInfo = resolveDictionaryById(currentRowDetail.dict, activeCustomWordbooks)
   const { word, isLoading, hasError } = useGetWord(currentRowDetail.word, dictInfo)
   const wordPronunciationIconRef = useRef<WordPronunciationIconRef>(null)
 
@@ -50,6 +53,7 @@ const RowDetail: React.FC<RowDetailProps> = ({ currentRowDetail, allRecords }) =
   useHotkeys(
     'esc',
     (e) => {
+      if (isNimiDrawerOpen()) return
       onClose()
       e.stopPropagation()
     },
@@ -77,7 +81,7 @@ const RowDetail: React.FC<RowDetailProps> = ({ currentRowDetail, allRecords }) =
           </div>
           <div className="relative flex h-8 items-center">
             {word ? <Phonetic word={word} /> : <LoadingWordUI isLoading={isLoading} hasError={hasError} />}
-            {word && (
+            {word && dictInfo && (
               <WordPronunciationIcon
                 lang={dictInfo.language}
                 word={word}
@@ -90,6 +94,21 @@ const RowDetail: React.FC<RowDetailProps> = ({ currentRowDetail, allRecords }) =
             <span className={`max-w-4xl text-center font-sans transition-colors duration-300 dark:text-white dark:text-opacity-80`}>
               {word ? word.trans.join('；') : <LoadingWordUI isLoading={isLoading} hasError={hasError} />}
             </span>
+          </div>
+          <div className="mt-3">
+            <NimiTutorButton
+              compact={false}
+              tab="tutor"
+              label="Nimi AI 精讲该错词"
+              targetWord={{
+                name: currentRowDetail.word,
+                trans: word?.trans ?? [],
+                usphone: word?.usphone,
+                ukphone: word?.ukphone,
+                dictName: dictInfo?.name,
+                language: dictInfo?.language ?? 'en',
+              }}
+            />
           </div>
         </div>
         <div className="item flex flex-col gap-4">

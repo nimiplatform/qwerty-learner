@@ -1,6 +1,7 @@
 import atomForConfig from './atomForConfig'
 import { reviewInfoAtom } from './reviewInfoAtom'
 import { DISMISS_START_CARD_DATE_KEY, defaultFontSizeConfig } from '@/constants'
+import { activeCustomWordbooksAtom, customWordbookToDictionary } from '@/nimi/wordbooks'
 import { idDictionaryMap } from '@/resources/dictionary'
 import { correctSoundResources, keySoundResources, wrongSoundResources } from '@/resources/soundResource'
 import type {
@@ -20,6 +21,12 @@ export const currentDictIdAtom = atomWithStorage('currentDict', 'cet4')
 export const currentDictInfoAtom = atom<Dictionary>((get) => {
   const id = get(currentDictIdAtom)
   let dict = idDictionaryMap[id]
+  if (!dict) {
+    const custom = get(activeCustomWordbooksAtom).find((wb) => wb.id === id)
+    if (custom) {
+      dict = customWordbookToDictionary(custom)
+    }
+  }
   // 如果 dict 不存在，则返回 cet4. Typing 中会检查 DictId 是否存在，如果不存在则会重置为 cet4
   if (!dict) {
     dict = idDictionaryMap.cet4
@@ -89,7 +96,12 @@ export const phoneticConfigAtom = atomForConfig('phoneticConfig', {
   type: 'us' as PhoneticType,
 })
 
-export const isOpenDarkModeAtom = atomWithStorage('isOpenDarkModeAtom', window.matchMedia('(prefers-color-scheme: dark)').matches)
+const defaultDarkMode =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)').matches
+    : false
+
+export const isOpenDarkModeAtom = atomWithStorage('isOpenDarkModeAtom', defaultDarkMode)
 
 export const isShowSkipAtom = atom(false)
 

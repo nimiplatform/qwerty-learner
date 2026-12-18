@@ -2,12 +2,15 @@ import DictionaryGroup from './CategoryDicts'
 import DictRequest from './DictRequest'
 import { LanguageTabSwitcher } from './LanguageTabSwitcher'
 import Layout from '@/components/Layout'
+import { isNimiDrawerOpen } from '@/nimi/keyboard-guard'
+import { NimiTutorButton } from '@/nimi/NimiTutorButton'
+import { activeCustomWordbooksAtom, syncCustomWordbooksRegistry } from '@/nimi/wordbooks'
 import { dictionaries } from '@/resources/dictionary'
-import { currentDictInfoAtom } from '@/store'
+import { currentChapterAtom, currentDictIdAtom, currentDictInfoAtom, reviewModeInfoAtom } from '@/store'
 import type { Dictionary, LanguageCategoryType } from '@/typings'
 import groupBy, { groupByDictTags } from '@/utils/groupBy'
 import * as ScrollArea from '@radix-ui/react-scroll-area'
-import { useAtomValue } from 'jotai'
+import { useAtomValue, useSetAtom } from 'jotai'
 import { createContext, useCallback, useEffect, useMemo } from 'react'
 import { useHotkeys } from 'react-hotkeys-hook'
 import { useNavigate } from 'react-router-dom'
@@ -33,6 +36,10 @@ export default function GalleryPage() {
   const [galleryState, setGalleryState] = useImmer<GalleryState>(initialGalleryState)
   const navigate = useNavigate()
   const currentDictInfo = useAtomValue(currentDictInfoAtom)
+  const activeCustomWordbooks = useAtomValue(activeCustomWordbooksAtom)
+  const setCurrentDictId = useSetAtom(currentDictIdAtom)
+  const setCurrentChapter = useSetAtom(currentChapterAtom)
+  const setReviewModeInfo = useSetAtom(reviewModeInfoAtom)
 
   const { groupedByCategoryAndTag } = useMemo(() => {
     const currentLanguageCategoryDicts = dictionaries.filter((dict) => dict.languageCategory === galleryState.currentLanguageTab)
@@ -50,7 +57,14 @@ export default function GalleryPage() {
     navigate('/')
   }, [navigate])
 
-  useHotkeys('enter,esc', onBack, { preventDefault: true })
+  useHotkeys(
+    'enter,esc',
+    () => {
+      if (isNimiDrawerOpen()) return
+      onBack()
+    },
+    { preventDefault: true },
+  )
 
   useEffect(() => {
     if (currentDictInfo) {
@@ -69,10 +83,48 @@ export default function GalleryPage() {
             <div className="flex h-full flex-col overflow-y-auto">
               <div className="flex h-20 w-full items-center justify-between pb-6 pr-20">
                 <LanguageTabSwitcher />
-                <DictRequest />
+                <div className="flex items-center gap-3">
+                  <NimiTutorButton compact={false} tab="wordbook" label="AI 生成自定义词库" />
+                  <DictRequest />
+                </div>
               </div>
               <ScrollArea.Root className="flex-1 overflow-y-auto">
                 <ScrollArea.Viewport className="h-full w-full ">
+                  {activeCustomWordbooks.length > 0 && (
+                    <div className="mb-10 mr-4 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-5 dark:border-indigo-900/70 dark:bg-indigo-950/30">
+                      <div className="mb-3 flex items-center justify-between">
+                        <h2 className="text-lg font-bold text-indigo-700 dark:text-indigo-300">
+                          AI 自定义词库 ({activeCustomWordbooks.length})
+                        </h2>
+                      </div>
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        {activeCustomWordbooks.map((wb) => (
+                          <button
+                            key={wb.id}
+                            type="button"
+                            onClick={() => {
+                              syncCustomWordbooksRegistry(activeCustomWordbooks)
+                              setReviewModeInfo({ isReviewMode: false, reviewRecord: undefined })
+                              setCurrentDictId(wb.id)
+                              setCurrentChapter(0)
+                              navigate('/')
+                            }}
+                            className={`flex flex-col items-start rounded-xl border p-4 text-left shadow-sm transition hover:border-indigo-400 hover:shadow dark:bg-gray-800 ${
+                              currentDictInfo.id === wb.id
+                                ? 'border-indigo-500 bg-white ring-2 ring-indigo-300/60 dark:border-indigo-400'
+                                : 'border-gray-200 bg-white dark:border-gray-700'
+                            }`}
+                          >
+                            <span className="font-semibold text-gray-900 dark:text-gray-100">{wb.name}</span>
+                            <span className="mt-1 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">{wb.description}</span>
+                            <span className="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                              共 {wb.words.length} 词 · 点击立即练习
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="mr-4 flex flex-1 flex-col items-start justify-start gap-14 overflow-y-auto">
                     {groupedByCategoryAndTag.map(([category, groupeByTag]) => (
                       <DictionaryGroup key={category} groupedDictsByTag={groupeByTag} />

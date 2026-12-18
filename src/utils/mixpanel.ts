@@ -1,3 +1,4 @@
+import { isNimiRuntimeBuild } from '@/nimi/runtime'
 import type { TypingState } from '@/pages/Typing/store/type'
 import {
   currentChapterAtom,
@@ -15,13 +16,22 @@ import { useAtomValue } from 'jotai'
 import mixpanel from 'mixpanel-browser'
 import { useCallback } from 'react'
 
+function safeTrack(eventName: string, props: Record<string, unknown>) {
+  if (isNimiRuntimeBuild()) return
+  try {
+    mixpanel.track(eventName, props)
+  } catch {
+    // Ignore telemetry failures when analytics is unavailable.
+  }
+}
+
 export type starAction = 'star' | 'dismiss'
 
 export function recordStarAction(action: starAction) {
   const props = {
     action,
   }
-  mixpanel.track('star', props)
+  safeTrack('star', props)
 }
 
 export type openInfoPanelLocation = 'footer' | 'resultScreen'
@@ -30,12 +40,12 @@ export function recordOpenInfoPanelAction(type: InfoPanelType, location: openInf
     type,
     location,
   }
-  mixpanel.track('openInfoPanel', props)
+  safeTrack('openInfoPanel', props)
 }
 
 export type shareType = 'open' | 'download'
 export function recordShareAction(type: shareType) {
-  mixpanel.track('share', { type })
+  safeTrack('share', { type })
 }
 
 export type analysisType = 'open'
@@ -44,7 +54,7 @@ export function recordAnalysisAction(type: analysisType) {
     type,
   }
 
-  mixpanel.track('analysis', props)
+  safeTrack('analysis', props)
 }
 
 export type errorBookType = 'open' | 'detail'
@@ -53,7 +63,7 @@ export function recordErrorBookAction(type: errorBookType) {
     type,
   }
 
-  mixpanel.track('error-book', props)
+  safeTrack('error-book', props)
 }
 
 export type donateCardInfo = {
@@ -71,7 +81,7 @@ export function reportDonateCard(info: donateCardInfo) {
     ...info,
   }
 
-  mixpanel.track('donate-card', props)
+  safeTrack('donate-card', props)
 }
 
 /**
@@ -138,7 +148,7 @@ export function useMixPanelWordLogUploader(typingState: TypingState) {
         pronunciationAuto: pronunciationConfig.isOpen,
         pronunciationOption: pronunciationConfig.isOpen === false ? 'none' : pronunciationConfig.type,
       }
-      mixpanel.track('Word', props)
+      safeTrack('Word', props)
     },
     [
       typingState,
@@ -185,7 +195,7 @@ export function useMixPanelChapterLogUploader(typingState: TypingState) {
       pronunciationAuto: pronunciationConfig.isOpen,
       pronunciationOption: pronunciationConfig.isOpen === false ? 'none' : pronunciationConfig.type,
     }
-    mixpanel.track('Chapter', props)
+    safeTrack('Chapter', props)
   }, [
     typingState,
     currentChapter,
@@ -219,7 +229,7 @@ export function recordDataAction({
     chapterCount,
   }
 
-  mixpanel.track('dataAction', props)
+  safeTrack('dataAction', props)
 }
 
 export function getUtcStringForMixpanel() {

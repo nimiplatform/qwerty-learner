@@ -1,0 +1,58 @@
+schema_version: 2
+app_id: io.github.nimiplatform.qwerty-learner
+profile: standalone
+manifest_role: submitted-input
+carriers:
+  - managed-web
+  - web
+locales:
+  en:
+    display_name: Qwerty Learner
+    summary: Keyboard typing and vocabulary muscle-memory trainer with built-in exam and coding wordbooks, AI vocabulary tutor, custom wordbook generator, and Nimi PC sync.
+  zh:
+    display_name: Qwerty Learner
+    summary: 为键盘工作者设计的单词记忆与肌肉记忆训练软件，内置考试与编程词库、AI 词汇私教、自定义词库生成及 Nimi PC 同步。
+surface_tone: auto
+access_mode: guest-preview
+public_slug: qwerty-learner
+routing_mode: spa
+app_access:
+  - runtime.consume
+ai_slots:
+  - slot_id: tutor
+    capability_contract: text.generate
+    label: AI Vocabulary Tutor
+    description: Contextual example sentences, etymology and memory mnemonics, confusing-word comparison, and custom wordbook generation from any topic or pasted text.
+    required: true
+  - slot_id: speech
+    capability_contract: audio.synthesize
+    label: AI Pronunciation Speech
+    description: Optional Nimi TTS pronunciation synthesis for vocabulary words and generated example sentences.
+    required: false
+remote_access:
+  mode: direct
+storage_policy:
+  kind: nimi-mediated-default
+build:
+  output_dir: dist/renderer
+  build_command: pnpm run build
+  test_command: pnpm run test:app
+  targets:
+    desktop-universal:
+      payload_path: dist/renderer
+      runtime_entry: payload/index.html
+      build_command: pnpm run build
+    web:
+      payload_path: dist-web
+      runtime_entry: payload/index.html
+      build_command: pnpm run build:web
+local_development:
+  electron:
+    renderer_origin: http://127.0.0.1:4402
+  web:
+    command: pnpm run dev:web
+    local_port: 4402
+metadata:
+  icon: assets/icon.png
+  homepage_url: https://github.com/nimiplatform/qwerty-learner
+  support_url: https://github.com/nimiplatform/qwerty-learner/issues

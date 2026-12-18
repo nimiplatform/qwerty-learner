@@ -2,17 +2,6 @@
 <html lang="zh-Hans">
   <head>
     <meta charset="UTF-8" />
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3FTEQXFKNF"></script>
-    <script>
-      window.dataLayer = window.dataLayer || []
-      function gtag() {
-        dataLayer.push(arguments)
-      }
-      gtag('js', new Date())
-
-      gtag('config', 'G-3FTEQXFKNF')
-    </script>
-
     <script type="text/javascript">
       // Single Page Apps for GitHub Pages
       // MIT License
@@ -72,15 +61,14 @@
       content="专为键盘工作者设计的免费英语学习软件，结合打字练习与单词记忆，支持音标发音、默写模式、多样词库，高效提升英语水平和打字技能。"
     />
     <meta property="twitter:image" content="https://qwerty.kaiyi.cool/og-image.png" />
-    <link rel="icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="icon" href="./favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#818CF8" />
     <meta name="application-name" content="Qwerty Learner" />
     <meta name="msapplication-TileColor" content="#818CF8" />
-    <meta name="msapplication-config" content="/browserconfig.xml" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -90,12 +78,7 @@
     <meta name="MobileOptimized" content="320" />
     <meta name="referrer" content="origin-when-cross-origin" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="dns-prefetch" href="https://qwerty.kaiyi.cool" />
-    <link rel="source" href="https://github.com/RealKai42/qwerty-learner" />
-    <link rel="source" href="https://qwerty.kaiyi.cool" />
-    <link rel="manifest" href="/manifest.json" />
+    <link rel="manifest" href="./manifest.json" />
 
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -184,15 +167,23 @@
 
     <script>
       // Dark mode init
-      if (
-        ('state' in localStorage && JSON.parse(localStorage.state).darkMode) ||
-        (!('state' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)
-      ) {
-        document.documentElement.classList.add('dark')
+      try {
+        if (
+          ('isOpenDarkModeAtom' in localStorage && JSON.parse(localStorage.isOpenDarkModeAtom)) ||
+          ('state' in localStorage && JSON.parse(localStorage.state).darkMode) ||
+          (!('isOpenDarkModeAtom' in localStorage) &&
+            !('state' in localStorage) &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        ) {
+          document.documentElement.classList.add('dark')
+        }
+      } catch (_err) {
+        // Ignore malformed localStorage state.
       }
     </script>
   </head>
   <body>
+    <nimi-shell access-mode="guest-preview" surface-tone="auto"></nimi-shell>
     <noscript>
       <div>You need to enable JavaScript to run QWERTY Learner.</div>
       <div>你需要启用 JavaScript 来运行 QWERTY Learner。</div>
