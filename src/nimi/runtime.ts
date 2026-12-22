@@ -26,15 +26,6 @@ export interface NimiScopeChangeDetailLike {
   readonly reason?: NimiScopeChangeReason
 }
 
-const REVOCATION_REASON_CODES = new Set([
-  'RUNTIME_CLIENT_SOURCE_PAUSED',
-  'RUNTIME_CLIENT_NOT_ADMITTED',
-  'SOURCE_NOT_ALLOWED',
-  'RUNTIME_CLIENT_CONTEXT_INVALID',
-  'PRIMARY_RUNTIME_BINDING_CHANGED',
-  'RUNTIME_CLIENT_SOURCE_CHANGED',
-])
-
 let customRequireRuntime: RequireRuntimeFn | null = null
 const activeCancelHandlers = new Set<() => void>()
 
@@ -133,13 +124,13 @@ export function shouldClearPrivateNimiAccountCaches(detail?: NimiScopeChangeDeta
 
 /**
  * Resolves the canonical stable view key from `<nimi-shell>` following
- * `@nimiplatform/app-shell@0.27+` strict precedence:
+ * `App Shell 0.28` strict precedence:
  * `explicitViewKey ?? matchingWebViewViewKey ?? scope?.viewKey ?? null`.
  *
- * In `@nimiplatform/app-shell@0.27+`, `snapshot.webView.viewKey` is stable across
+ * In `App Shell 0.28`, `snapshot.view.viewKey` is stable across
  * transient disconnects and reconnects on Hosted Web (`web-N-M`), whereas
  * `scope.viewKey` is per-connection (`connection-N`, used on Desktop where
- * `webView === null`). Never falls back to `snapshot.identity.viewKey`
+ * `the view uses the connection key`). Never falls back to `snapshot.identity.viewKey`
  * (`identity-N`), which belongs to a separate pre-connection identity namespace.
  */
 export function resolveStableShellViewKey(
@@ -158,10 +149,10 @@ export function resolveStableShellViewKey(
       : snapshotOverride !== undefined
         ? snapshot?.runtime?.status === 'connected'
           ? snapshot.runtime.scope
-          : snapshot?.webView?.scope ?? null
+          : snapshot?.view?.scope ?? null
         : shell?.scope ?? null
 
-  const webView = snapshot?.webView ?? null
+  const webView = snapshot?.view ?? null
   const matchingWebViewViewKey =
     webView &&
     typeof webView.viewKey === 'string' &&
@@ -203,15 +194,12 @@ function hasAccountSwitched(params: {
 }
 
 function isSnapshotRevoked(snapshot: NimiAppSessionSnapshot | null | undefined): boolean {
-  if (!snapshot) return false
-  if (snapshot.pendingRevocation) return true
-  return Boolean(snapshot.issue?.reasonCode && REVOCATION_REASON_CODES.has(snapshot.issue.reasonCode))
+  return snapshot?.revoked === true
 }
 
 function isSnapshotExplicitlySignedOut(snapshot: NimiAppSessionSnapshot | null | undefined): boolean {
   if (!snapshot) return false
-  if (snapshot.pendingRevocation) return false
-  if (snapshot.issue?.reasonCode && REVOCATION_REASON_CODES.has(snapshot.issue.reasonCode)) return false
+  if (snapshot.revoked) return false
   return (
     snapshot.identity?.status === 'signed-out' &&
     snapshot.runtime?.status === 'disconnected' &&
@@ -246,7 +234,7 @@ export function readPassiveShellState(
     snapshotOverride !== undefined
       ? snapshot?.runtime?.status === 'connected'
         ? snapshot.runtime.scope
-        : snapshot?.webView?.scope ?? null
+        : snapshot?.view?.scope ?? null
       : shell.scope
   const revoked = isSnapshotRevoked(snapshot)
   const connected = Boolean(scope && snapshot?.runtime?.status === 'connected' && !revoked)
@@ -430,7 +418,7 @@ export function startPassiveNimiShellObserver(options: PassiveShellObserverOptio
     const initialViewKey = resolveStableShellViewKey(shell)
     previousViewKey = initialViewKey
     previousAccountId = readSnapshotAccountId(shell.snapshot)
-    hadPrivateSession = Boolean(shell.scope || shell.snapshot?.webView)
+    hadPrivateSession = Boolean(shell.scope || shell.snapshot?.view)
     revokedSticky = isSnapshotRevoked(shell.snapshot)
 
     shell.addEventListener('nimi:ready', handleGenericChange)

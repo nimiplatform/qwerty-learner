@@ -63,6 +63,8 @@ function createFakeShell(
     initial.snapshot ??
     (initial.scope
       ? {
+          webView: null,
+          pendingRevocation: false,
           identity: {
             status: 'signed-in',
             user: { displayName: 'Alice', ...(initial.accountId ? { accountId: initial.accountId } : {}) },
@@ -76,16 +78,18 @@ function createFakeShell(
           },
           busy: 'none',
           issue: null,
-          pendingRevocation: false,
-          webView: effectiveWebViewKey ? { viewKey: effectiveWebViewKey, scope: initial.scope } : null,
+          revoked: false,
+          view: effectiveWebViewKey ? { viewKey: effectiveWebViewKey, scope: initial.scope } : null,
         }
       : {
+          webView: null,
+          pendingRevocation: false,
           identity: { status: 'signed-out' },
           runtime: { status: 'disconnected' },
           busy: 'none',
           issue: null,
-          pendingRevocation: false,
-          webView: null,
+          revoked: false,
+          view: null,
         })
   const shell = {
     ready: initial.ready ?? true,
@@ -369,7 +373,7 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     expect(shouldClearPrivateNimiAccountCaches({ reason: 'session-changed' })).toBe('session-changed')
   })
 
-  it('prefers stable webView.viewKey over per-connection scope.viewKey across reconnects and cleans up on cross-account switch', async () => {
+  it('prefers stable view.viewKey over per-connection scope.viewKey across reconnects and cleans up on cross-account switch', async () => {
     const { scope: conn1 } = createFakeScope({ viewKey: 'connection-1' })
     const { shell, raw } = createFakeShell({
       ready: true,
@@ -395,12 +399,12 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
 
     expect(connectedKeys).toEqual(['web-1-1'])
 
-    // Transient disconnect preserves webView.viewKey
+    // Transient disconnect preserves view.viewKey
     raw.scope = null
     raw.snapshot = {
       ...raw.snapshot,
       runtime: { status: 'recovering', displayName: 'Alice PC' },
-      webView: { viewKey: 'web-1-1', scope: null },
+      view: { viewKey: 'web-1-1', scope: null },
     }
     raw.dispatch('nimi:scope-change', {
       scope: null,
@@ -411,13 +415,13 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     expect(clearedReasons).toEqual([])
 
     // Reconnect on same account gives a new per-connection scope.viewKey ('connection-2')
-    // while webView.viewKey remains 'web-1-1' -> must NOT trigger account-switched cleanup.
+    // while view.viewKey remains 'web-1-1' -> must NOT trigger account-switched cleanup.
     const { scope: conn2 } = createFakeScope({ viewKey: 'connection-2' })
     raw.scope = conn2
     raw.snapshot = {
       ...raw.snapshot,
       runtime: { status: 'connected', scope: conn2, displayName: 'Alice PC' },
-      webView: { viewKey: 'web-1-1', scope: conn2 },
+      view: { viewKey: 'web-1-1', scope: conn2 },
     }
     raw.dispatch('nimi:scope-change', {
       scope: conn2,
@@ -441,7 +445,7 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
         signal: bobScope.signal,
       },
       runtime: { status: 'connected', scope: bobScope, displayName: 'Bob PC' },
-      webView: { viewKey: 'web-2-1', scope: bobScope },
+      view: { viewKey: 'web-2-1', scope: bobScope },
     }
     raw.dispatch('nimi:scope-change', {
       scope: bobScope,
@@ -477,8 +481,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     raw.snapshot = {
       ...raw.snapshot,
       runtime: { status: 'disconnected' },
-      pendingRevocation: true,
-      webView: null,
+      revoked: true,
+      view: null,
     }
     raw.dispatch('nimi:revoked', { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' })
     expect(observedRevoked[observedRevoked.length - 1]).toBe(true)
@@ -486,12 +490,14 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
 
     // Explicit sign-out clears revocation lock without leaving stale revoked state.
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
     expect(observedRevoked[observedRevoked.length - 1]).toBe(false)
@@ -501,27 +507,31 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     const { scope: s2 } = createFakeScope({ viewKey: 'connection-2' })
     raw.scope = s2
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-2', signal: s2.signal },
       runtime: { status: 'connected', scope: s2, displayName: 'Alice PC' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: { viewKey: 'web-2-1', scope: s2 },
+      revoked: false,
+      view: { viewKey: 'web-2-1', scope: s2 },
     }
     raw.dispatch('nimi:scope-change', { scope: s2, viewKey: 'web-2-1', retained: false, reason: 'connected' })
 
     raw.scope = null
-    raw.snapshot = { ...raw.snapshot, runtime: { status: 'disconnected', reason: 'manual-disconnect' }, webView: null }
+    raw.snapshot = { ...raw.snapshot, runtime: { status: 'disconnected', reason: 'manual-disconnect' }, view: null }
     raw.dispatch('nimi:scope-change', { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' })
     expect(clearedReasons).toEqual(['revoked'])
 
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
     expect(clearedReasons).toEqual(['revoked', 'signed-out'])
@@ -531,6 +541,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
   it('never leaks identity-1 viewKey on signed-in-before-connect attach and enforces strict viewKey precedence on connect', async () => {
     const identityController = new AbortController()
     const signedInBeforeConnect: NimiAppSessionSnapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: {
         status: 'signed-in',
         user: { displayName: 'Alice', accountId: 'acct-alice' },
@@ -540,8 +552,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
       runtime: { status: 'disconnected' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
 
     // Hosted Web: attach while signed-in before connect, then connect to web-1-1
@@ -577,11 +589,11 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     webRaw.snapshot = {
       ...signedInBeforeConnect,
       runtime: { status: 'connected', scope: webConn1, displayName: 'Alice PC' },
-      webView: { viewKey: 'web-1-1', scope: webConn1 },
+      view: { viewKey: 'web-1-1', scope: webConn1 },
     }
     // Even when detail.viewKey is null on a live scope, strict precedence falls through to matchingWebViewViewKey
     expect(resolveStableShellViewKey(webShell, null, webRaw.snapshot, webConn1)).toBe('web-1-1')
-    // A stale webView whose scope does not match the live scope must NOT shadow scope.viewKey
+    // A stale view whose scope does not match the live scope must NOT shadow scope.viewKey
     const { scope: otherScope } = createFakeScope({ viewKey: 'connection-9' })
     expect(resolveStableShellViewKey(webShell, null, webRaw.snapshot, otherScope)).toBe('connection-9')
 
@@ -598,8 +610,10 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     expect(readPassiveShellState(webShell).viewKey).toBe('web-1-1')
     stopWeb()
 
-    // Desktop: attach while signed-in before connect (no accountId), then connect to connection-1 with webView === null
+    // Desktop: attach while signed-in before connect (no accountId), then connect to connection-1 with view === null
     const desktopSignedInBeforeConnect: NimiAppSessionSnapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: {
         status: 'signed-in',
         user: { displayName: 'Alice' },
@@ -609,8 +623,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
       runtime: { status: 'disconnected' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     const { shell: desktopShell, raw: desktopRaw } = createFakeShell({
       ready: true,
@@ -639,7 +653,7 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     desktopRaw.snapshot = {
       ...desktopSignedInBeforeConnect,
       runtime: { status: 'connected', scope: desktopConn1, displayName: 'Alice PC' },
-      webView: null,
+      view: { viewKey: desktopConn1.viewKey, scope: desktopConn1 },
     }
     desktopRaw.dispatch('nimi:scope-change', {
       scope: desktopConn1,
@@ -655,7 +669,7 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     stopDesktop()
   })
 
-  it('handles Desktop (webView === null) connect, same-tick state-change, manual-disconnect, and same-account reconnect without false account-switched', async () => {
+  it('handles Desktop (scope-backed view) connect, same-tick state-change, manual-disconnect, and same-account reconnect without false account-switched', async () => {
     for (const includeAccountId of [true, false]) {
       const { shell, raw } = createFakeShell({
         ready: true,
@@ -680,15 +694,17 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
       const identityController = new AbortController()
       const user = includeAccountId ? { displayName: 'Alice', accountId: 'acct-alice' } : { displayName: 'Alice' }
 
-      // Connect 1 on Desktop (webView: null) + same-tick nimi:state-change
+      // Connect 1 on Desktop (scope-backed view) + same-tick nimi:state-change
       raw.scope = conn1
       raw.snapshot = {
+        webView: null,
+        pendingRevocation: false,
         identity: { status: 'signed-in', user, viewKey: 'identity-1', signal: identityController.signal },
         runtime: { status: 'connected', scope: conn1, displayName: 'Alice PC' },
         busy: 'none',
         issue: null,
-        pendingRevocation: false,
-        webView: null,
+        revoked: false,
+        view: { viewKey: conn1.viewKey, scope: conn1 },
       }
       raw.dispatch('nimi:scope-change', {
         scope: conn1,
@@ -702,12 +718,12 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
       expect(connectedKeys).toEqual(['connection-1'])
       expect(observedViews[observedViews.length - 1]).toEqual({ connected: true, viewKey: 'connection-1' })
 
-      // Manual disconnect on Desktop (webView: null)
+      // Manual disconnect on Desktop (scope-backed view)
       raw.scope = null
       raw.snapshot = {
         ...raw.snapshot,
         runtime: { status: 'disconnected', reason: 'manual-disconnect', displayName: 'Alice PC' },
-        webView: null,
+        view: null,
       }
       raw.dispatch('nimi:scope-change', {
         scope: null,
@@ -725,7 +741,7 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
       raw.snapshot = {
         ...raw.snapshot,
         runtime: { status: 'connected', scope: conn2, displayName: 'Alice PC' },
-        webView: null,
+        view: { viewKey: conn2.viewKey, scope: conn2 },
       }
       raw.dispatch('nimi:scope-change', {
         scope: conn2,
@@ -744,6 +760,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
         const { scope: bobConn } = createFakeScope({ viewKey: 'connection-3' })
         raw.scope = bobConn
         raw.snapshot = {
+          webView: null,
+          pendingRevocation: false,
           identity: {
             status: 'signed-in',
             user: { displayName: 'Bob', accountId: 'acct-bob' },
@@ -753,8 +771,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
           runtime: { status: 'connected', scope: bobConn, displayName: 'Bob PC' },
           busy: 'none',
           issue: null,
-          pendingRevocation: false,
-          webView: null,
+          revoked: false,
+          view: { viewKey: bobConn.viewKey, scope: bobConn },
         }
         raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
         expect(clearedReasons).toEqual(['account-switched'])
@@ -785,6 +803,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
 
     const { scope: desktopConn1 } = createFakeScope({ viewKey: 'connection-1' })
     const desktopConnectedSnapshot: NimiAppSessionSnapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: {
         status: 'signed-in',
         user: { displayName: 'Alice', accountId: 'acct-alice' },
@@ -794,8 +814,8 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
       runtime: { status: 'connected', scope: desktopConn1, displayName: 'Alice PC' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: { viewKey: desktopConn1.viewKey, scope: desktopConn1 },
     }
     stateOnlyRaw.dispatch('nimi:state-change', { snapshot: desktopConnectedSnapshot })
     expect(stateOnlyCleared).toEqual([])
@@ -864,12 +884,14 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     // nimi:revoked + nimi:scope-change (revoked) + same-tick nimi:state-change with identity:'signed-out' & runtime.reason: undefined
     raw.scope = null
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     raw.dispatch('nimi:revoked', { reasonCode: undefined })
     raw.dispatch('nimi:scope-change', { scope: null, viewKey: null, retained: false, reason: 'revoked' })
@@ -880,46 +902,54 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
     expect(store.get(nimiTutorCacheAtom)).toEqual({})
     expect(clearedReasons).toEqual(['revoked', 'revoked'])
 
-    // A signed-out snapshot with pendingRevocation:true or revocation issue.reasonCode must STILL stay revoked
+    // A signed-out snapshot with revoked:true or revocation issue.reasonCode must STILL stay revoked
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
       busy: 'none',
       issue: null,
-      pendingRevocation: true,
-      webView: null,
+      revoked: true,
+      view: null,
     }
     raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
     expect(observedRevoked[observedRevoked.length - 1]).toBe(true)
 
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
       busy: 'none',
       issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
-      pendingRevocation: false,
-      webView: null,
+      revoked: true,
+      view: null,
     }
     raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
     expect(observedRevoked[observedRevoked.length - 1]).toBe(true)
 
     // Explicit user sign-out state-change (runtime.reason === 'signed-out', no revocation) clears revokedSticky cleanly
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
     expect(observedRevoked[observedRevoked.length - 1]).toBe(false)
     expect(readPassiveShellState(shell).revoked).toBe(false)
 
-    // Also verify state-change-only pendingRevocation followed by explicit signed-out clears BOTH revokedSticky and private state
+    // Also verify state-change-only revoked followed by explicit signed-out clears BOTH revokedSticky and private state
     const { scope: conn2 } = createFakeScope({ viewKey: 'connection-2' })
     raw.scope = conn2
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: {
         status: 'signed-in',
         user: { displayName: 'Alice', accountId: 'acct-alice' },
@@ -929,31 +959,35 @@ describe('Guest-preview passive startup, transient disconnect safety & revocatio
       runtime: { status: 'connected', scope: conn2, displayName: 'Alice PC' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: { viewKey: 'web-2-1', scope: conn2 },
+      revoked: false,
+      view: { viewKey: 'web-2-1', scope: conn2 },
     }
     raw.dispatch('nimi:scope-change', { scope: conn2, viewKey: 'web-2-1', retained: false, reason: 'connected' })
     store.set(accountCustomWordbooksAtom, [cloudWordbook])
 
     raw.scope = null
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected' },
       busy: 'none',
       issue: null,
-      pendingRevocation: true,
-      webView: null,
+      revoked: true,
+      view: null,
     }
     raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
     expect(observedRevoked[observedRevoked.length - 1]).toBe(true)
 
     raw.snapshot = {
+      webView: null,
+      pendingRevocation: false,
       identity: { status: 'signed-out' },
       runtime: { status: 'disconnected', reason: 'signed-out' },
       busy: 'none',
       issue: null,
-      pendingRevocation: false,
-      webView: null,
+      revoked: false,
+      view: null,
     }
     raw.dispatch('nimi:state-change', { snapshot: raw.snapshot })
     expect(observedRevoked[observedRevoked.length - 1]).toBe(false)
