@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -105,6 +105,21 @@ const dictFiles = readdirSync(path.join(outDir, 'dicts')).filter((name) => name.
 if (dictFiles.length < 300) {
   throw new Error(`Hosted Web release build expected built-in dictionaries in dist-web/dicts, found ${dictFiles.length}.`)
 }
+
+// Hosted Web routes the SPA itself and loads executable JS only from external files.
+const html = readFileSync(indexHtmlPath, 'utf8')
+const theme = html.match(/<script id="initial-theme">([\s\S]*?)<\/script>/)
+if (!theme) {
+  throw new Error('Missing initial theme in Hosted Web index.html.')
+}
+const themePath = `_releases/${bundleVersion}/assets/initial-theme.js`
+writeFileSync(path.join(outDir, themePath), theme[1])
+writeFileSync(
+  indexHtmlPath,
+  html
+    .replace(/<script [^>]*id="github-pages-redirect">[\s\S]*?<\/script>/, '')
+    .replace(theme[0], `<script src="/${themePath}"></script>`),
+)
 
 if (archivePath) {
   mkdirSync(path.dirname(archivePath), { recursive: true })
