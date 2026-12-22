@@ -164,6 +164,7 @@ export function resolveDictionaryById(id: string, customWordbooks?: CustomWordbo
 export const nimiSessionAtom = atom<NimiSessionViewState>({
   shellReady: false,
   connected: false,
+  revoked: false,
   viewKey: null,
   displayName: null,
   tutorSlot: null,

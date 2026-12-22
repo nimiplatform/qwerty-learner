@@ -1,6 +1,17 @@
 import type { LanguagePronunciationMap, SoundResource } from '@/typings'
 
-export const SOUND_URL_PREFIX = REACT_APP_DEPLOY_ENV === 'pages' ? '/qwerty-learner/sounds/' : './sounds/'
+function resolveSoundUrlPrefix(): string {
+  if (typeof REACT_APP_DEPLOY_ENV !== 'undefined' && REACT_APP_DEPLOY_ENV === 'pages') {
+    return '/qwerty-learner/sounds/'
+  }
+  const base = import.meta.env?.BASE_URL ?? './'
+  if (base === './' || base === '.') {
+    return './sounds/'
+  }
+  return `${base.replace(/\/+$/, '')}/sounds/`
+}
+
+export const SOUND_URL_PREFIX = resolveSoundUrlPrefix()
 export const KEY_SOUND_URL_PREFIX = SOUND_URL_PREFIX + 'key-sound/'
 
 // will add more sound resource and add config ui in the future

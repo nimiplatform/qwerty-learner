@@ -48,6 +48,7 @@ export interface NimiSyncMetaV1 {
 export interface NimiSessionViewState {
   readonly shellReady: boolean
   readonly connected: boolean
+  readonly revoked: boolean
   readonly viewKey: string | null
   readonly displayName: string | null
   readonly tutorSlot: NimiShellSlotState | null

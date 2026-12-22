@@ -17,6 +17,8 @@ const UNUSED_PUBLIC_ROOT_FILES = [
   '926.json',
   'default.conf',
   'og-image.png',
+  'service-worker.js',
+  'sw.js',
   'weChat-dev-group.jpg',
   'weChat-group.jpg',
   'weChat-group.png',
@@ -36,13 +38,16 @@ const UNREFERENCED_DICT_FILES = [
  * leftovers so the packaged managed-web bundle stays strictly within Nimi's
  * 64 MiB unpacked desktop-universal budget.
  */
-function optimizeBuiltPublicAssetsPlugin(outDir: string): Plugin {
+function optimizeBuiltPublicAssetsPlugin(outDir: string, isWebRelease: boolean): Plugin {
   return {
     name: 'qwerty-optimize-built-public-assets',
     apply: 'build',
     async closeBundle() {
       for (const file of UNUSED_PUBLIC_ROOT_FILES) {
         await fs.rm(path.join(outDir, file), { force: true })
+      }
+      if (isWebRelease) {
+        await fs.rm(path.join(outDir, '__nimi'), { recursive: true, force: true })
       }
 
       const dictsDir = path.join(outDir, 'dicts')
@@ -77,7 +82,8 @@ function optimizeBuiltPublicAssetsPlugin(outDir: string): Plugin {
 
 // https://vitejs.dev/config/
 export default defineConfig(async ({ mode }) => {
-  const isWebCarrier = mode === 'web' || mode === 'web-release' || process.env.NIMI_APP_CARRIER === 'web'
+  const isWebRelease = mode === 'web-release'
+  const isWebCarrier = mode === 'web' || isWebRelease || process.env.NIMI_APP_CARRIER === 'web'
   const outDir = path.resolve(repoRoot, isWebCarrier ? 'dist-web' : 'dist/renderer')
 
   const latestCommitHash = await new Promise<string>((resolve) => {
@@ -87,6 +93,7 @@ export default defineConfig(async ({ mode }) => {
   const plugins: PluginOption[] = [
     nimiAppVitePlugin({
       root: repoRoot,
+      ...(isWebRelease ? { release: true } : {}),
       ...(isWebCarrier ? { env: { NIMI_APP_CARRIER: 'web' } } : {}),
     }),
     react({ babel: { plugins: [jotaiDebugLabel, jotaiReactRefresh] } }),
@@ -99,7 +106,7 @@ export default defineConfig(async ({ mode }) => {
         },
       },
     }),
-    optimizeBuiltPublicAssetsPlugin(outDir),
+    optimizeBuiltPublicAssetsPlugin(outDir, isWebRelease),
   ]
 
   if (process.env.ANALYZE === '1') {
@@ -107,6 +114,7 @@ export default defineConfig(async ({ mode }) => {
   }
 
   return {
+    base: isWebCarrier ? '/' : './',
     plugins,
     build: {
       minify: true,
@@ -119,8 +127,11 @@ export default defineConfig(async ({ mode }) => {
     },
     define: {
       'import.meta.env.VITE_NIMI_MODE': JSON.stringify('1'),
+      'import.meta.env.VITE_NIMI_CARRIER': JSON.stringify(isWebCarrier ? 'web' : 'managed-web'),
       REACT_APP_DEPLOY_ENV: JSON.stringify(process.env.REACT_APP_DEPLOY_ENV ?? ''),
-      LATEST_COMMIT_HASH: JSON.stringify(latestCommitHash + (mode === 'production' || mode === 'web' ? '' : ' (dev)')),
+      LATEST_COMMIT_HASH: JSON.stringify(
+        latestCommitHash + (mode === 'production' || mode === 'web' || isWebRelease ? '' : ' (dev)'),
+      ),
     },
     resolve: {
       alias: {

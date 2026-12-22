@@ -1,4 +1,5 @@
 import { buildWordbookFromLutePayload, importVocabularyFromLute, LUTE_LIST_LEARNING_TERMS_OP, LUTE_VOCABULARY_INTEGRATION_ID } from '../lute-integration'
+import { resolveDictionaryById } from '../wordbooks'
 import { describe, expect, it, vi } from 'vitest'
 
 describe('Qwerty Learner LUTE v3 integration consumer', () => {
@@ -35,7 +36,42 @@ describe('Qwerty Learner LUTE v3 integration consumer', () => {
     expect(wb?.words[1]?.name).toBe('cuaderno')
   })
 
-  it('imports vocabulary via Nimi Runtime integration.consume when LUTE v3 is online and permitted', async () => {
+  it('guards LUTE v3 cross-app import cleanly on Web carrier without prompting Nimi Runtime', async () => {
+    const requireRuntimeFn = vi.fn()
+    const outcome = await importVocabularyFromLute({
+      desktopCarrier: false,
+      requireRuntimeFn,
+    })
+
+    expect(outcome.status).toBe('provider-unavailable')
+    expect(requireRuntimeFn).not.toHaveBeenCalled()
+    // Built-in dictionaries remain completely independent and available offline.
+    expect(resolveDictionaryById('cet4')?.id).toBe('cet4')
+  })
+
+  it('returns provider-unavailable gracefully on Desktop when LUTE v3 is absent while built-in dictionaries keep working', async () => {
+    const controller = new AbortController()
+    const outcome = await importVocabularyFromLute({
+      desktopCarrier: true,
+      requireRuntimeFn: async () =>
+        ({
+          ok: true,
+          scope: {
+            signal: controller.signal,
+            client: {
+              integration: {
+                listCatalog: async () => [],
+              },
+            },
+          },
+        } as never),
+    })
+
+    expect(outcome.status).toBe('provider-unavailable')
+    expect(resolveDictionaryById('cet4')?.name).toBeTruthy()
+  })
+
+  it('imports vocabulary via Nimi Runtime integration.consume on Desktop when LUTE v3 is online and permitted', async () => {
     const controller = new AbortController()
     const invoke = vi.fn(async () => ({
       callId: 'call-lute-1',
@@ -59,6 +95,7 @@ describe('Qwerty Learner LUTE v3 integration consumer', () => {
     }))
 
     const outcome = await importVocabularyFromLute({
+      desktopCarrier: true,
       requireRuntimeFn: async () =>
         ({
           ok: true,
@@ -93,9 +130,10 @@ describe('Qwerty Learner LUTE v3 integration consumer', () => {
     expect(invoke).toHaveBeenCalledTimes(1)
   })
 
-  it('returns permission-required when LUTE v3 is online but not yet authorized in Nimi Home', async () => {
+  it('returns permission-required when LUTE v3 is online on Desktop but not yet authorized in Nimi Home', async () => {
     const controller = new AbortController()
     const outcome = await importVocabularyFromLute({
+      desktopCarrier: true,
       requireRuntimeFn: async () =>
         ({
           ok: true,

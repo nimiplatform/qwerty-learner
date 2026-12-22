@@ -2,6 +2,7 @@ import { extractExampleSentences, generateCustomWordbook, streamWordExplanation 
 import { setNimiDrawerOpenFlag } from './keyboard-guard'
 import { importVocabularyFromLute } from './lute-integration'
 import { NimiSyncCard } from './NimiSyncCard'
+import { isDesktopCarrier } from './runtime'
 import { stopActiveNimiSpeechPlayback, synthesizeAndPlayNimiSpeech } from './tts'
 import type { CustomWordbook, NimiDrawerTab, NimiTutorMode, NimiTutorWordTarget } from './types'
 import {
@@ -102,6 +103,10 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
   const [genNotice, setGenNotice] = useState<{ kind: 'success' | 'info' | 'error'; text: string } | null>(null)
   const [expandedWordbookId, setExpandedWordbookId] = useState<string | null>(null)
   const genAbortRef = useRef<AbortController | null>(null)
+  const canImportFromLute = useMemo(() => {
+    void session.shellReady
+    return isDesktopCarrier()
+  }, [session.shellReady])
 
   useEffect(() => {
     setNimiDrawerOpenFlag(drawerState.open)
@@ -327,7 +332,6 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
     } else {
       setGuestWordbooks(nextList)
     }
-    syncCustomWordbooksRegistry(nextList)
     setExpandedWordbookId(wb.id)
     setGenNotice({
       kind: 'success',
@@ -674,16 +678,18 @@ export function NimiTutorDrawer({ fallbackWord }: NimiTutorDrawerProps) {
                   <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                     自定义词库 ({activeWordbooks.length})
                   </h4>
-                  <button
-                    type="button"
-                    data-testid="qwerty-import-lute-btn"
-                    disabled={luteImportBusy}
-                    onClick={() => void handleImportFromLute()}
-                    className="flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
-                  >
-                    <IconBook className="h-3.5 w-3.5" />
-                    <span>{luteImportBusy ? '正在导入...' : '从 LUTE v3 导入生词'}</span>
-                  </button>
+                  {canImportFromLute && (
+                    <button
+                      type="button"
+                      data-testid="qwerty-import-lute-btn"
+                      disabled={luteImportBusy}
+                      onClick={() => void handleImportFromLute()}
+                      className="flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                    >
+                      <IconBook className="h-3.5 w-3.5" />
+                      <span>{luteImportBusy ? '正在导入...' : '从 LUTE v3 导入生词'}</span>
+                    </button>
+                  )}
                 </div>
 
                 {activeWordbooks.length === 0 ? (

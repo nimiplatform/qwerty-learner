@@ -1,3 +1,4 @@
+import { isDesktopCarrier } from './runtime'
 import { CUSTOM_WORDBOOK_ID_PREFIX, type CustomWordbook } from './types'
 import { sanitizeCustomWordbook } from './wordbooks'
 import type { LanguageCategoryType, LanguageType, Word } from '@/typings'
@@ -102,9 +103,18 @@ export async function importVocabularyFromLute(
     readonly includeKnown?: boolean
     readonly limit?: number
     readonly signal?: AbortSignal
+    readonly desktopCarrier?: boolean
     readonly requireRuntimeFn?: (opts?: NimiRequireRuntimeOptions) => Promise<NimiRequireRuntimeResult>
   } = {},
 ): Promise<ImportFromLuteOutcome> {
+  const desktopAvailable = options.desktopCarrier ?? isDesktopCarrier()
+  if (!desktopAvailable) {
+    return {
+      status: 'provider-unavailable',
+      message: '从 LUTE v3 导入生词本仅在 Nimi Desktop 桌面端集成环境中可用。',
+    }
+  }
+
   const requireFn = options.requireRuntimeFn ?? requireNimiRuntime
   const guard = await requireFn({
     feature: '从 LUTE v3 导入生词本',
