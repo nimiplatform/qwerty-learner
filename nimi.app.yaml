@@ -8,10 +8,10 @@ carriers:
 locales:
   en:
     display_name: Qwerty Learner
-    summary: Keyboard typing and vocabulary muscle-memory trainer with built-in exam and coding wordbooks, AI vocabulary tutor, custom wordbook generator, and Nimi PC sync.
+    summary: Practice vocabulary at the keyboard. Type words from a built-in wordbook, check your accuracy and revisit individual mistakes in the Error Book.
   zh:
     display_name: Qwerty Learner
-    summary: 为键盘工作者设计的单词记忆与肌肉记忆训练软件，内置考试与编程词库、AI 词汇私教、自定义词库生成及 Nimi PC 同步。
+    summary: 边打字边记单词。从内置词库选择章节，跟着提示练习拼写，查看准确率，再到错题本复习打错的词。
 surface_tone: auto
 access_mode: guest-preview
 public_slug: qwerty-learner
@@ -58,6 +58,71 @@ metadata:
   icon: assets/icon.png
   homepage_url: https://github.com/nimiplatform/qwerty-learner
   support_url: https://github.com/nimiplatform/qwerty-learner/issues
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: research-learning
+    tag_ids:
+      - learning
+      - text
+    brand:
+      accent_color: "#5668D9"
+      surface_tone: light
+    locales:
+      en:
+        tagline: See which words slow you down.
+        highlights:
+          - id: errors
+            title: Review a mistake
+            description: Open a word in the Error Book to compare correct and incorrect attempts. Reopen the page later to review the same entry.
+            showcase_id: errors
+      zh:
+        tagline: 从一次错键找到该复习的词。
+        highlights:
+          - id: errors
+            title: 查看错词记录
+            description: 在错题本里点开单词，对照输入正确和出错的次数。下次用同一浏览器打开，还能继续复习。
+            showcase_id: errors
+    media:
+      capsule_wide:
+        default: storefront/capsule.png
+        alt:
+          en: Qwerty Learner beside rows of white and blue letter keys.
+          zh: Qwerty Learner 字标旁排列着蓝白色字母键。
+      hero_banner:
+        default: storefront/capsule.png
+        alt:
+          en: Qwerty Learner beside rows of white and blue letter keys.
+          zh: Qwerty Learner 字标旁排列着蓝白色字母键。
+      showcase:
+        - id: type
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: storefront/type.png
+          title:
+            en: Practice a word
+            zh: 跟着提示拼写
+          caption:
+            en: Type “discourage” in the sample CET-4 session. The counters update as you work through the chapter.
+            zh: 在四级词库示例中练习 discourage，随时查看本章输入速度和准确率。
+          alt:
+            en: The word discourage, its phonetic spelling and Chinese meanings above the practice statistics.
+            zh: 练习页显示 discourage、音标和中文释义，下方是输入统计。
+        - id: errors
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          default: storefront/errors.png
+          title:
+            en: Review a mistake
+            zh: 查看错词记录
+          caption:
+            en: The sample record for “cancel” shows two attempts, one correct and one incorrect.
+            zh: 示例中 cancel 共练习两次，一次正确，一次出错。
+          alt:
+            en: The Error Book entry for cancel shows its meaning and attempt counts.
+            zh: 错题本中的 cancel 详情卡，列有释义和练习次数。
 safety_profile:
   intended_audience: general
   content_descriptors: []
