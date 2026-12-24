@@ -1,3 +1,9 @@
+> **Nimi 独立适配版** · 原项目 [RealKai42/qwerty-learner](https://github.com/RealKai42/qwerty-learner)
+>
+> 本分支由 Nimi 维护，并非原项目官方发行，也不代表原项目方背书。[向 Nimi 反馈本版问题](https://github.com/nimiplatform/qwerty-learner/issues)。
+>
+> 欢迎原项目方接续维护。即使许可允许继续使用，我们也会按原项目方的意愿撤下适配版。[开源适配原则](https://github.com/nimiplatform/nimi/blob/main/OPEN_SOURCE_ADAPTATIONS.zh-CN.md) · [ecosystem@nimi.ai](mailto:ecosystem@nimi.ai)
+
 <div align=center>
 <img  src="src/assets/logo.svg"/>
 </div>
